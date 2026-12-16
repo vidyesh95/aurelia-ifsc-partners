@@ -70,7 +70,7 @@ curl -X POST "http://localhost:8788/cdn-cgi/local/explorer/api/local/scheduled?w
   -H 'content-type: application/json' -d '{"cron":"30 20 * * *"}'
 ```
 
-The cron strings are listed in `apps/jobs/cloudflare.config.ts`: `30 20 * * *` (daily, 02:00 IST), `30 21 * * 0` (weekly AI digest, Monday 03:00 IST) and `* 21-23 * * 0` (weekly backup ticks, every minute for 3 hours: Monday 02:30-05:29 IST).
+The cron strings are listed in `apps/jobs/cloudflare.config.ts`: `30 20 * * *` (daily, 02:00 IST), `30 21 * * SUN` (weekly AI digest, Monday 03:00 IST) and `* 21-23 * * SUN` (weekly backup ticks, every minute for 3 hours: Monday 02:30-05:29 IST).
 
 ## Commands
 

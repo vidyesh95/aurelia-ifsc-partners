@@ -21,6 +21,15 @@ describe("cloudflare.config.ts", () => {
     expect(schedules.length).toBeLessThanOrEqual(5); // free plan cap
   });
 
+  it("names weekdays instead of numbering them", () => {
+    // Cloudflare cron numbers weekdays 1-7 with 1 = Sunday and rejects 0, unlike Unix cron
+    // (0 = Sunday, 1 = Monday). Names (SUN..SAT) mean the same thing on both.
+    for (const schedule of [CRON_DAILY, CRON_WEEKLY_AI_DIGEST, CRON_WEEKLY_BACKUP]) {
+      const dayOfWeek = schedule.trim().split(/\s+/)[4];
+      expect(dayOfWeek, schedule).toMatch(/^(\*|[A-Z]{3}([-,][A-Z]{3})*)$/);
+    }
+  });
+
   it("uses the shared local D1 id in development and a placeholder in production", () => {
     const source = readFileSync(
       join(import.meta.dirname, "../../../packages/db/src/seed/apply-local.ts"),

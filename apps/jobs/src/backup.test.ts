@@ -259,7 +259,7 @@ describe("runBackup", () => {
 
 describe("backup window and capacity", () => {
   it("runs every minute for 3 hours on Sunday UTC (Monday 02:30-05:29 IST): 180 ticks", () => {
-    expect(CRON_WEEKLY_BACKUP).toBe("* 21-23 * * 0");
+    expect(CRON_WEEKLY_BACKUP).toBe("* 21-23 * * SUN");
     const [minute, hours, dom, month, dow] = CRON_WEEKLY_BACKUP.split(" ") as [
       string,
       string,
@@ -268,7 +268,7 @@ describe("backup window and capacity", () => {
       string,
     ];
     const [fromHour, toHour] = hours.split("-").map(Number) as [number, number];
-    expect([minute, dom, month, dow]).toEqual(["*", "*", "*", "0"]);
+    expect([minute, dom, month, dow]).toEqual(["*", "*", "*", "SUN"]);
     expect((toHour - fromHour + 1) * 60).toBe(BACKUP_WINDOW_TICKS);
     expect(BACKUP_WINDOW_TICKS).toBe(180);
     expect(DEFAULT_BACKUP_BUDGET.maxRows).toBeLessThanOrEqual(500);

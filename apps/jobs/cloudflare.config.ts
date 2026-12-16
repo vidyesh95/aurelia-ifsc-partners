@@ -34,8 +34,8 @@ export default defineConfig(({ mode }) => ({
     },
     triggers: [
       triggers.scheduled({ schedule: "30 20 * * *" }),
-      triggers.scheduled({ schedule: "30 21 * * 0" }),
-      triggers.scheduled({ schedule: "* 21-23 * * 0" }),
+      triggers.scheduled({ schedule: "30 21 * * SUN" }),
+      triggers.scheduled({ schedule: "* 21-23 * * SUN" }),
     ],
     env: {
       // Production id comes from `cf d1 create aurelia-ops`.

@@ -10,14 +10,14 @@ import { describeError } from "./http.ts";
  * compares the two. The free plan allows 5 crons per account and we use 3.
  */
 export const CRON_DAILY = "30 20 * * *"; // 02:00 IST every day
-export const CRON_WEEKLY_AI_DIGEST = "30 21 * * 0"; // Monday 03:00 IST
+export const CRON_WEEKLY_AI_DIGEST = "30 21 * * SUN"; // Monday 03:00 IST
 /**
  * Weekly backup window: every minute from 21:00 to 23:59 UTC on Sunday, which is Monday 02:30 to
  * 05:29 IST. The backup is resumable and does a tiny slice of work per tick (free plan: 10 ms CPU
  * per invocation, so at most 500 rows per tick), and a finished backup costs one D1 read per
  * tick. 3 hours x 60 = 180 ticks x 500 rows = 90,000 rows per week; see `BACKUP_WINDOW_TICKS`.
  */
-export const CRON_WEEKLY_BACKUP = "* 21-23 * * 0";
+export const CRON_WEEKLY_BACKUP = "* 21-23 * * SUN";
 
 export interface CronDeps {
   db: Db;
