@@ -51,9 +51,7 @@ This runs `cf d1 migrations apply <database-id> --dir packages/db/migrations` (`
 ## 5. Protect the Ops Hub with Access (founder, dashboard; developer for config)
 
 1. In Zero Trust, go to **Access → Applications**.
-2. Protect the `aurelia-ops` Worker. Use either:
-   - the **workers.dev Access** toggle on the Worker, or
-   - a **self-hosted Access application** pointing at the Worker's address.
+2. Protect the `aurelia-ops` Worker with a **self-hosted Access application** whose only destination is the dashboard's custom domain (`aurelia.qatoto.com`, set as `domains` in `apps/ops/cloudflare.config.ts`). The Worker has `workersDev: false` and `previewUrls: false`, so the custom domain is the only way in. If you change the domain, update the Access application's destination first, then deploy.
 3. Add an **Allow** policy with the founders' emails. Use **one-time PIN** or **Google login** as the identity method.
 4. Copy the **AUD tag** of the application and your **team domain**.
 5. Developer: put the AUD tag and team domain into the text bindings in `apps/ops/cloudflare.config.ts`.

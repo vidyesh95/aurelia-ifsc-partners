@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => {
       entrypoint: "vinext/server/fetch-handler",
       compatibilityDate: "2026-12-16",
       compatibilityFlags: ["nodejs_compat"],
+      // Served only on the custom domain (the qatoto.com zone is on this account). No
+      // workers.dev or version/preview URLs, so the Access-protected hostname is the only way in;
+      // keep it listed as a destination of the "Aurelia Ops" Access application.
+      domains: isDevelopment ? undefined : ["aurelia.qatoto.com"],
+      workersDev: false,
+      previewUrls: false,
       assets: {
         htmlHandling: "none",
         notFoundHandling: "none",
