@@ -5,9 +5,9 @@ import { demoSeedSql, createDb, type Db } from "@aurelia/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import config from "../cloudflare.config.ts";
 import type { AiLike } from "./ai-digest.ts";
-import { backupsBucket } from "./backup.ts";
+import { backupStore } from "./backup.ts";
 import { CRON_DAILY, CRON_WEEKLY_AI_DIGEST, CRON_WEEKLY_BACKUP, runScheduled } from "./crons.ts";
-import { FakeR2 } from "./test-helpers.ts";
+import { FakeBlobStore } from "./test-helpers.ts";
 
 const evaluate = (mode: string) => {
   const resolved = (config as unknown as (ctx: { mode: string }) => { worker: any })({ mode });
@@ -51,43 +51,98 @@ describe("cloudflare.config.ts", () => {
   });
 });
 
-describe("R2_ENABLED flag", () => {
-  const flag = (): boolean => {
-    const source = readFileSync(join(import.meta.dirname, "../cloudflare.config.ts"), "utf8");
-    return /const R2_ENABLED = (true|false);/.exec(source)![1] === "true";
-  };
-
-  it("binds BACKUPS in production only when the flag is true", () => {
-    const backups = evaluate("production").env.BACKUPS;
-    if (flag()) expect(backups).toMatchObject({ type: "r2", name: "aurelia-backups" });
-    else expect(backups).toBeUndefined();
+describe("storage bindings", () => {
+  it("never binds R2 in production; B2 text and secret bindings are present", () => {
+    const env = evaluate("production").env;
+    expect(env.BACKUPS).toBeUndefined();
+    expect(Object.values(env).some((b) => (b as { type?: string })?.type === "r2")).toBe(false);
+    for (const name of ["B2_S3_ENDPOINT", "B2_REGION", "B2_BUCKET"]) {
+      expect(env[name]).toMatchObject({ type: "text" });
+      expect(env[name].value).toMatch(/^TODO/); // placeholders until provisioned
+    }
+    expect(env.B2_PREFIX).toMatchObject({ type: "text", value: "" });
+    expect(env.B2_KEY_ID).toMatchObject({ type: "secret" });
+    expect(env.B2_APPLICATION_KEY).toMatchObject({ type: "secret" });
   });
 
-  it("always binds BACKUPS in development (local simulator needs no account)", () => {
-    expect(evaluate("development").env.BACKUPS).toMatchObject({
-      type: "r2",
-      name: "aurelia-backups",
-    });
+  it("keeps the placeholder production config 'not configured'", () => {
+    const env = evaluate("production").env;
+    const text = (k: string): string => env[k].value;
+    expect(
+      backupStore({
+        B2_S3_ENDPOINT: text("B2_S3_ENDPOINT"),
+        B2_REGION: text("B2_REGION"),
+        B2_BUCKET: text("B2_BUCKET"),
+        B2_PREFIX: text("B2_PREFIX"),
+        B2_KEY_ID: "none",
+        B2_APPLICATION_KEY: "none",
+      }),
+    ).toBeNull();
+  });
+
+  it("binds only the simulated R2 bucket in development, and no B2 settings", () => {
+    const env = evaluate("development").env;
+    expect(env.BACKUPS).toMatchObject({ type: "r2", name: "aurelia-backups" });
+    for (const name of [
+      "B2_S3_ENDPOINT",
+      "B2_REGION",
+      "B2_BUCKET",
+      "B2_KEY_ID",
+      "B2_APPLICATION_KEY",
+    ]) {
+      expect(env[name]).toBeUndefined();
+    }
   });
 });
 
-describe("backupsBucket", () => {
-  it("returns the binding when present and null when absent", () => {
-    const r2 = new FakeR2();
-    expect(backupsBucket({ BACKUPS: r2 })).toBe(r2);
-    expect(backupsBucket({})).toBeNull();
+describe("backupStore", () => {
+  const b2 = {
+    B2_S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+    B2_REGION: "us-west-004",
+    B2_BUCKET: "aurelia-private",
+    B2_KEY_ID: "id",
+    B2_APPLICATION_KEY: "key",
+  };
+
+  it("is null with neither B2 nor an R2 binding", () => {
+    expect(backupStore({})).toBeNull();
+  });
+
+  it("uses the dev R2 binding when B2 is not configured", async () => {
+    const r2 = new FakeBlobStore();
+    // The R2 binding shape differs from our store; adapt the fake the way a bucket looks.
+    const binding = {
+      put: (k: string, v: Uint8Array | string) => r2.put(k, v),
+      get: async () => null,
+      list: async () => ({ objects: [{ key: "x" }], truncated: false }),
+      delete: async (k: string | string[]) => r2.delete(k),
+    };
+    const store = backupStore({ BACKUPS: binding })!;
+    await store.put("a", "b");
+    expect(r2.text("a")).toBe("b");
+    expect(await store.list()).toEqual({ keys: ["x"] });
+  });
+
+  it("prefers B2 when fully configured", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null));
+    const binding = { put: vi.fn(), get: vi.fn(), list: vi.fn(), delete: vi.fn() };
+    const store = backupStore({ ...b2, BACKUPS: binding })!;
+    await store.put("backups/x", "y");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(binding.put).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });
 
 describe("runScheduled", () => {
   let db: Db;
   let d1: TestD1;
-  let r2: FakeR2;
+  let r2: FakeBlobStore;
   let ai: AiLike;
   beforeEach(async () => {
     ({ db, d1 } = await createTestDb());
     await d1.exec(demoSeedSql("2026-12-15"));
-    r2 = new FakeR2();
+    r2 = new FakeBlobStore();
     ai = { run: vi.fn(async () => ({ response: { insights: [], ideas: [] } })) };
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -125,7 +180,7 @@ describe("runScheduled", () => {
     expect(r2.objects.size).toBeGreaterThan(0);
   });
 
-  it("skips the backup cron with one warning and no throw when R2 is absent", async () => {
+  it("skips the backup cron with one warning and no throw when no store is configured", async () => {
     await expect(
       runScheduled(
         CRON_WEEKLY_BACKUP,
@@ -135,7 +190,7 @@ describe("runScheduled", () => {
     ).resolves.toBeUndefined();
     expect(console.warn).toHaveBeenCalledTimes(1);
     expect(console.error).not.toHaveBeenCalled();
-    expect(r2.calls).toEqual({ put: 0, list: 0, delete: 0 });
+    expect(r2.calls).toEqual({ put: 0, get: 0, list: 0, delete: 0 });
   });
 
   it("ignores unknown crons", async () => {

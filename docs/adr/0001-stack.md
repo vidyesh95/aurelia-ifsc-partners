@@ -18,6 +18,7 @@ The Ops Hub is an internal dashboard for finance (double-entry ledger, P&L, GST)
 - **Two Workers**:
   - `apps/ops` (`aurelia-ops`): the dashboard. It sits fully behind Cloudflare Access.
   - `apps/jobs` (`aurelia-jobs`): the Razorpay webhook and the cron jobs.
+- **Backblaze B2 (S3-compatible API)** for file storage: receipts (ops) and weekly backups (jobs), in a private bucket reached only through the Workers (SigV4 over `fetch` with `aws4fetch`, no presigned URLs for browsers). Cloudflare R2 is not used in production because it needs a payment method; it is simulated locally by `vp dev`. The small `BlobStore` interface lives in `packages/db/src/blob` (`@aurelia/db/blob`), with a B2 implementation and a dev-only R2 implementation.
 - **Workers AI through an AI Gateway** (`aurelia`) generates the weekly insights.
 
 ### Why two Workers

@@ -1,6 +1,13 @@
 /** Shared helpers for tests only. Never imported by the worker. */
 import { createHmac } from "node:crypto";
-import type { BackupBucket } from "./backup.ts";
+import type {
+  BlobBody,
+  BlobListOptions,
+  BlobListPage,
+  BlobObject,
+  BlobPutOptions,
+  BlobStore,
+} from "@aurelia/db/blob";
 
 export const SECRET = "test_webhook_secret";
 
@@ -26,17 +33,35 @@ export function eventBody(event: string, payload: Record<string, unknown>): stri
   return JSON.stringify({ entity: "event", event, payload });
 }
 
-/** In-memory stand-in for an R2 bucket (put/list/delete). */
-export class FakeR2 implements BackupBucket {
+/** In-memory stand-in for the blob store (put/get/list/delete) with call counters. */
+export class FakeBlobStore implements BlobStore {
   readonly objects = new Map<string, Uint8Array>();
-  readonly calls = { put: 0, list: 0, delete: 0 };
+  readonly contentTypes = new Map<string, string | undefined>();
+  readonly calls = { put: 0, get: 0, list: 0, delete: 0 };
 
-  async put(key: string, value: Uint8Array | string): Promise<void> {
+  async put(key: string, value: BlobBody, options?: BlobPutOptions): Promise<void> {
     this.calls.put++;
-    this.objects.set(key, typeof value === "string" ? new TextEncoder().encode(value) : value);
+    const bytes =
+      typeof value === "string"
+        ? new TextEncoder().encode(value)
+        : value instanceof Uint8Array
+          ? value
+          : new Uint8Array(value);
+    this.objects.set(key, bytes);
+    this.contentTypes.set(key, options?.contentType);
   }
 
-  async list(opts: { prefix?: string; cursor?: string; limit?: number } = {}) {
+  async get(key: string): Promise<BlobObject | null> {
+    this.calls.get++;
+    const v = this.objects.get(key);
+    if (!v) return null;
+    return {
+      body: new Response(v as unknown as BodyInit).body!,
+      contentType: this.contentTypes.get(key) ?? null,
+    };
+  }
+
+  async list(opts: BlobListOptions = {}): Promise<BlobListPage> {
     this.calls.list++;
     const keys = [...this.objects.keys()]
       .filter((k) => k.startsWith(opts.prefix ?? ""))
@@ -44,12 +69,7 @@ export class FakeR2 implements BackupBucket {
       .filter((k) => (opts.cursor ? k > opts.cursor : true));
     const limit = opts.limit ?? 1000;
     const page = keys.slice(0, limit);
-    const truncated = keys.length > limit;
-    return {
-      objects: page.map((key) => ({ key })),
-      truncated,
-      ...(truncated ? { cursor: page.at(-1)! } : {}),
-    };
+    return { keys: page, ...(keys.length > limit ? { cursor: page.at(-1)! } : {}) };
   }
 
   async delete(keys: string | string[]): Promise<void> {

@@ -7,15 +7,6 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 const LOCAL_DB_ID = "a07e1a00-0000-4000-8000-0000000a0001";
 
 /**
- * R2 is not enabled on the Cloudflare account yet (it needs a payment method). While false, the
- * production config has no RECEIPTS binding: receipt upload is hidden and rejected, and the
- * receipt route answers 503. Flip to true after enabling R2 in the dashboard and creating the
- * bucket (docs/playbooks/cloudflare-setup.md, "R2 (later)"). `vp dev` always binds R2: the
- * local simulator needs no account.
- */
-const R2_ENABLED = false;
-
-/**
  * Aurelia Ops worker.
  *
  * Security note on `mode`: the dev auth bypass is enabled ONLY when the config is
@@ -49,8 +40,10 @@ export default defineConfig(({ mode }) => {
           id: isDevelopment ? LOCAL_DB_ID : "5e0dddf7-1620-4282-a80d-14bbf63925d4",
         }),
 
-        RECEIPTS:
-          isDevelopment || R2_ENABLED ? bindings.r2({ name: "aurelia-receipts" }) : undefined,
+        // Receipts. Production stores them in a private Backblaze B2 bucket (B2_* below); R2 is
+        // never bound in production. `vp dev` binds a simulated R2 bucket (no account needed)
+        // and the code uses it only while B2 is not configured.
+        RECEIPTS: isDevelopment ? bindings.r2({ name: "aurelia-receipts" }) : undefined,
 
         // RPC service binding to the jobs Worker (apps/jobs, entrypoint class `JobsRpc`):
         //   generateInsights({ actorId }) -> { insights, ideas, model }
@@ -68,6 +61,25 @@ export default defineConfig(({ mode }) => {
 
         // Development only. Not bound at all in production builds.
         DEV_USER_EMAIL: isDevelopment ? bindings.text("demo.founder.a@example.com") : undefined,
+
+        // Backblaze B2 (S3-compatible API), production only. Storage stays off (receipt field
+        // hidden, uploads and downloads answer 503) until all of these are real values: the code
+        // treats a `TODO...` text value or a blank/`none` secret as "not configured".
+        // TODO(provisioning): from the bucket page in the Backblaze console, see
+        // docs/playbooks/cloudflare-setup.md ("Backblaze B2 storage").
+        B2_S3_ENDPOINT: isDevelopment ? undefined : bindings.text("TODO-b2-endpoint"),
+        B2_REGION: isDevelopment ? undefined : bindings.text("TODO-b2-region"),
+        B2_BUCKET: isDevelopment ? undefined : bindings.text("TODO-b2-bucket"),
+        // Optional extra namespace in front of every key. Receipt keys already start with
+        // `receipts/`, so leave this empty unless the bucket is shared with something else.
+        B2_PREFIX: isDevelopment ? undefined : bindings.text(""),
+        // Typed by the founder (first deploy: `--secrets-file`; later `node_modules/.bin/cf
+        // workers secrets update B2_KEY_ID --worker aurelia-ops --type secret_text`, typing the
+        // value at the prompt, never `--text`). Use an application key restricted to the bucket
+        // (and to the `receipts/` prefix). `cf deploy` requires every secret; `none` keeps
+        // storage off. Not bound in development: not needed there and `vp dev` must not demand it.
+        B2_KEY_ID: isDevelopment ? undefined : bindings.secret(),
+        B2_APPLICATION_KEY: isDevelopment ? undefined : bindings.secret(),
 
         // JSON map of Access service-token client_id -> member email, used by the CLI.
         // Production, after the Worker exists (the first deploy needs `--secrets-file`; see

@@ -3,16 +3,16 @@ import { demoSeedSql } from "@aurelia/db";
 import { createTestD1, applyMigrations } from "@aurelia/db/testing";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { runBackupToCompletion } from "../src/backup.ts";
-import { FakeR2 } from "../src/test-helpers.ts";
+import { FakeBlobStore } from "../src/test-helpers.ts";
 import { buildRestoreSql, orderTables, sqlLiteral } from "./restore-from-backup.ts";
 
 let source: TestD1;
-let r2: FakeR2;
+let r2: FakeBlobStore;
 
 beforeEach(async () => {
   ({ d1: source } = await createTestDb());
   await source.exec(demoSeedSql("2026-12-15"));
-  r2 = new FakeR2();
+  r2 = new FakeBlobStore();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
 });

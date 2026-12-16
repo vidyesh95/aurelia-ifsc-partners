@@ -13,17 +13,18 @@ import {
   runBackupToCompletion,
   type BackupDb,
 } from "./backup.ts";
-import { FakeR2 } from "./test-helpers.ts";
+import { b2Store } from "@aurelia/db/blob";
+import { FakeBlobStore } from "./test-helpers.ts";
 
 const NOW = new Date("2026-12-14T22:00:00Z"); // Monday 03:30 IST
 const DATE = "2026-12-15";
 let d1: TestD1;
-let r2: FakeR2;
+let r2: FakeBlobStore;
 
 beforeEach(async () => {
   ({ d1 } = await createTestDb());
   await d1.exec(demoSeedSql(DATE));
-  r2 = new FakeR2();
+  r2 = new FakeBlobStore();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -162,6 +163,37 @@ describe("runBackup", () => {
     for (const f of lines.files) {
       expect(r2.text(f).split("\n").filter(Boolean).length).toBeLessThanOrEqual(150);
     }
+  });
+
+  it("makes at most maxOps B2 requests per tick with the default budget (free plan: 50)", async () => {
+    let requests = 0;
+    const store = b2Store(
+      {
+        endpoint: "https://s3.us-west-004.backblazeb2.com",
+        region: "us-west-004",
+        bucket: "b",
+        keyId: "id",
+        applicationKey: "key",
+      },
+      {
+        fetch: (async (req: Request) => {
+          requests++;
+          return req.method === "GET"
+            ? new Response("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>")
+            : new Response(null, { status: 200 });
+        }) as unknown as typeof fetch,
+      },
+    );
+    let worst = 0;
+    for (let tick = 0; tick < 500; tick++) {
+      requests = 0;
+      const r = await runBackup(d1, store, NOW); // default budget
+      worst = Math.max(worst, requests);
+      if (r.status === "done") break;
+    }
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThanOrEqual(DEFAULT_BACKUP_BUDGET.maxOps);
+    expect(DEFAULT_BACKUP_BUDGET.maxOps).toBeLessThan(50);
   });
 
   it("is a cheap no-op once today's backup is complete", async () => {

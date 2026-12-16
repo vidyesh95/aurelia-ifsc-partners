@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./blob": "./src/blob/index.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
@@ -13,6 +14,7 @@
   },
   "dependencies": {
     "@aurelia/core": "workspace:*",
+    "aws4fetch": "1.0.20",
     "drizzle-orm": "0.45.4",
     "ulidx": "2.4.1"
   },

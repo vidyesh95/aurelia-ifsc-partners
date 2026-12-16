@@ -1,11 +1,12 @@
 /**
- * Turn a downloaded R2 backup into SQL you can load into D1.
+ * Turn a downloaded B2 backup into SQL you can load into D1.
  *
  *   node apps/jobs/scripts/restore-from-backup.ts <backup-dir> [--out <dir>] [--rows 40]
  *                                                  [--on-conflict fail|ignore|replace]
  *
- * `<backup-dir>` is a local copy of one `backups/<YYYY-MM-DD>/` folder (it must contain
- * `manifest.json` and the NDJSON files it lists). The script writes numbered `.sql` files into
+ * `<backup-dir>` is a local copy of one `backups/<YYYY-MM-DD>/` folder downloaded from the private
+ * Backblaze B2 bucket (b2 CLI or any S3 tool, docs/playbooks/restore.md); it must contain
+ * `manifest.json` and the NDJSON files it lists. The script writes numbered `.sql` files into
  * `--out` (default `<backup-dir>/restore-sql`), tables in foreign-key order, a few rows per
  * INSERT and a few INSERTs per file, so each file stays under D1's statement size limits.
  * It never connects to anything; you run the files yourself (see docs/playbooks/restore.md).
@@ -151,7 +152,7 @@ function main(argv: string[]): number {
     const dir = resolve(args.dir);
     const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Manifest;
     if (manifest.version !== 1) throw new Error(`unsupported manifest version ${manifest.version}`);
-    // Manifest files are R2 keys; the downloaded folder only has their base names.
+    // Manifest files are bucket keys (backups/<date>/<table>.ndjson); the downloaded folder only has their base names.
     const read = (key: string): string => readFileSync(join(dir, basename(key)), "utf8");
     const files = buildRestoreSql(manifest, read, {
       rowsPerInsert: args.rows,

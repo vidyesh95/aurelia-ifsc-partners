@@ -23,10 +23,10 @@ It runs entirely on the **Cloudflare Workers free plan** (10 ms CPU per request 
   |  D1 (SQLite)   |<-------|  apps/jobs  (aurelia-jobs)                  |
   |  ledger, work, | Drizzle|  POST /webhooks/razorpay  (HMAC verified)   |
   |  insights, ... |        |  crons: daily rules + KPI snapshots,        |
-  +----------------+        |         weekly AI digest, weekly R2 backup  |
+  +----------------+        |         weekly AI digest, weekly B2 backup  |
         ^                   +-----+----------------+---------------------+
         |                         |                |
-  R2: receipts (ops)       Workers AI / Gemini   R2: backups (jobs)
+  B2: receipts (ops)       Workers AI / Gemini   B2: backups (jobs)
                             via AI Gateway
   Razorpay --webhook--> apps/jobs
 
@@ -61,7 +61,7 @@ pnpm dev                   # ops and jobs in parallel
 | http://localhost:8788                            | Jobs Worker (only `POST /webhooks/razorpay` is served)   |
 | http://localhost:5173/cdn-cgi/local/explorer/api | Local explorer (D1, R2, Workers) for the ops Worker      |
 
-Local state is shared by both apps in `.local-state/` (gitignored). The local Workers have no AI binding, so "Generate now" on `/insights` reaches the jobs Worker over RPC and answers "Added 0 insights and 0 ideas".
+Local state is shared by both apps in `.local-state/` (gitignored), including simulated R2 buckets for receipts and backups (production uses Backblaze B2, see the setup playbook). The local Workers have no AI binding, so "Generate now" on `/insights` reaches the jobs Worker over RPC and answers "Added 0 insights and 0 ideas".
 
 Run the scheduled jobs locally by posting the cron expression to the jobs dev server:
 
@@ -92,7 +92,7 @@ The cron strings are listed in `apps/jobs/cloudflare.config.ts`: `30 20 * * *` (
 | `pnpm db:migrate:remote`                    | Apply migrations to the real D1 (after [Cloudflare setup](docs/playbooks/cloudflare-setup.md)) |
 | `pnpm --filter @aurelia/ops build`          | Production build of the dashboard                                                              |
 | `pnpm --filter @aurelia/jobs build`         | Production build of the jobs Worker                                                            |
-| `pnpm --filter @aurelia/jobs restore <dir>` | Turn an R2 backup folder into SQL (see [restore](docs/playbooks/restore.md))                   |
+| `pnpm --filter @aurelia/jobs restore <dir>` | Turn a downloaded B2 backup folder into SQL (see [restore](docs/playbooks/restore.md))         |
 
 ## CLI
 
@@ -141,7 +141,7 @@ When credit runs out Gemini errors and the digest falls through to the free mode
 
 ## Deploy
 
-One-time provisioning (D1, R2, Access, secrets, Razorpay webhook, GitHub Actions token) is in [docs/playbooks/cloudflare-setup.md](docs/playbooks/cloudflare-setup.md). Deploy `aurelia-jobs` first (ops binds to it), then `aurelia-ops`. The GitHub workflow `.github/workflows/deploy.yml` does both once `DEPLOY_ENABLED` is `true`.
+One-time provisioning (D1, Backblaze B2, Access, secrets, Razorpay webhook, GitHub Actions token) is in [docs/playbooks/cloudflare-setup.md](docs/playbooks/cloudflare-setup.md). Deploy `aurelia-jobs` first (ops binds to it), then `aurelia-ops`. The GitHub workflow `.github/workflows/deploy.yml` does both once `DEPLOY_ENABLED` is `true`.
 
 ## Docs index
 

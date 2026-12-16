@@ -5,7 +5,7 @@ Use this when data was deleted or corrupted. Do it with a developer; it changes 
 Two options, in this order:
 
 1. **D1 Time Travel**: rewinds the whole database to an exact moment. Fastest and most accurate. Works for the last 30 days.
-2. **R2 backups**: weekly copies of every table. Use these when Time Travel cannot help (older than 30 days, or the database was deleted). R2 backups only run once R2 is enabled (see "R2 (later)" in `cloudflare-setup.md`); until then Time Travel is the only recovery path.
+2. **B2 backups**: weekly copies of every table in the private Backblaze B2 bucket. Use these when Time Travel cannot help (older than 30 days, or the database was deleted). Backups only run once B2 is set up (see "Backblaze B2 storage" in `cloudflare-setup.md`); until then Time Travel is the only recovery path.
 
 Never experiment on the live database. When unsure, restore into a **new, empty** D1 database first and look at it.
 
@@ -42,11 +42,11 @@ It returns `cf d1 time-travel restore`. The database is identified by its **ID**
 
 Everything written after the chosen time is gone, including Razorpay payments. Razorpay retries failed webhooks for about a day, but already-accepted ones are not resent. After a restore, import any missing payments from the Razorpay dashboard export.
 
-## 2. Restore from the R2 backups
+## 2. Restore from the B2 backups
 
 ### What the backup is
 
-The `aurelia-jobs` worker backs up every table to the R2 bucket `aurelia-backups` every **Monday between 02:30 and 05:30 IST** (Sunday 21:00-23:59 UTC). Each backup is a folder:
+The `aurelia-jobs` worker backs up every table to the private Backblaze B2 bucket (under the `backups/` prefix) every **Monday between 02:30 and 05:30 IST** (Sunday 21:00-23:59 UTC). Each backup is a folder:
 
 ```
 backups/2026-12-15/manifest.json        # row counts, columns, table order, migrations
@@ -58,14 +58,15 @@ backups/2026-12-15/journal_lines.part-0002.ndjson   # big tables continue in num
 
 - The backup is written in small slices (the free Workers plan allows very little CPU per run), so it is **not a single-moment snapshot**: a table read late can include a row added after an earlier table was read. This is one more reason to try Time Travel first.
 - `manifest.json` is written **last**. A folder without a manifest is an unfinished backup: use the previous week's.
-- Backups older than 84 days are deleted automatically.
+- Backups older than 84 days are deleted automatically (also consider the bucket lifecycle rule in `cloudflare-setup.md`).
+- Each cron tick makes at most 40 calls in total to D1 and B2 combined, which keeps both the 50 subrequest and the 50 D1 query free-plan limits safe.
 - **Capacity: about 90,000 rows per week.** The free Workers plan allows 10 ms of CPU per invocation, so each cron tick copies at most 500 rows. The cron fires every minute for 3 hours (`* 21-23 * * 0`), which is 180 ticks, and 180 x 500 = 90,000 rows. A finished backup costs one cheap database read on each remaining tick. This is plenty for the first years of an Ops Hub, but a database larger than that cannot finish in one window.
 - **If a backup does not finish**, the nightly job (02:00 IST) adds a **warn** insight "Last weekly backup did not finish". Check the `aurelia-jobs` logs for backup errors. If the database has outgrown 90,000 rows, widen the window in `apps/jobs/cloudflare.config.ts` and `src/crons.ts` (for example `* 20-23 * * 0` for 240 ticks), or move to Workers Paid and raise `DEFAULT_BACKUP_BUDGET`. Until a backup completes, use the previous week's folder and Time Travel.
 - Backups contain real personal data (names, emails). Keep the downloaded folder private and delete it afterwards.
 
 ### Restore steps
 
-1. **Download** the folder you want (the manifest plus every file it lists). With the R2 dashboard, or `node_modules/.bin/cf cli search "download an R2 object"` to find the CLI command. Put them all in one local folder, for example `~/restore/2026-12-15/`.
+1. **Download** the folder you want (the manifest plus every file it lists). Use the Backblaze console (**Browse Files → backups → the date folder**), the [Backblaze `b2` CLI](https://www.backblaze.com/docs/cloud-storage-command-line-tools) (`b2 sync` or `b2 file download` for the `backups/<date>/` folder), or any S3-compatible tool pointed at the bucket's S3 endpoint (for example [rclone](https://www.backblaze.com/docs/cloud-storage-integrate-rclone-with-backblaze-b2) or `aws s3 sync --endpoint-url`). Use a Backblaze application key that can read the bucket, entered at the tool's own prompt or config, never pasted into chat. Put every file in one local folder, for example `~/restore/2026-12-15/`.
 
 2. **Generate SQL** from the folder:
 
@@ -100,7 +101,7 @@ Options for the script: `--rows <1-100>` rows per INSERT (default 40), `--on-con
 
 ### What is not in the backup
 
-- Receipts and invoices in the `aurelia-receipts` R2 bucket (the database only holds their file names). Back that bucket up separately if you need to.
+- Receipts and invoices (the `receipts/` files in the B2 bucket; the database only holds their keys). They are not copied by the weekly backup: download them with the same tools if you need a separate copy.
 - Secrets and Cloudflare Access settings. These live in Cloudflare, not in D1.
 - The backup's own progress marker (`settings.backup_state`); it is deliberately left out.
 

@@ -1,6 +1,7 @@
 import type { Db } from "@aurelia/db";
 import { runAiDigest, type AiLike, type GeminiOptions } from "./ai-digest.ts";
-import { runBackup, type BackupBucket, type BackupDb } from "./backup.ts";
+import type { BlobStore } from "@aurelia/db/blob";
+import { runBackup, type BackupDb } from "./backup.ts";
 import { runDaily } from "./daily.ts";
 import { describeError } from "./http.ts";
 
@@ -21,8 +22,8 @@ export const CRON_WEEKLY_BACKUP = "* 21-23 * * 0";
 export interface CronDeps {
   db: Db;
   d1: BackupDb;
-  /** Null when R2 is not enabled yet: the weekly backup then skips. */
-  bucket: BackupBucket | null;
+  /** Null when B2 is not configured yet: the weekly backup then skips. */
+  bucket: BlobStore | null;
   ai: AiLike;
   gemini?: GeminiOptions;
   aiModel: string;
@@ -67,9 +68,10 @@ export async function runScheduled(
     }
     case CRON_WEEKLY_BACKUP: {
       if (!deps.bucket) {
-        // R2 is not enabled (R2_ENABLED=false). Return normally so the cron never error-loops;
-        // D1 Time Travel is the recovery path until then (docs/playbooks/restore.md).
-        console.warn("backup skipped: R2 is not enabled (BACKUPS binding absent)");
+        // B2 is not configured (placeholder bindings, no dev R2). Return normally so the cron
+        // never error-loops; D1 Time Travel is the recovery path until then
+        // (docs/playbooks/restore.md).
+        console.warn("backup skipped: Backblaze B2 is not configured (B2_* bindings unset)");
         return;
       }
       try {

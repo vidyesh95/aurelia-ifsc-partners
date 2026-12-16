@@ -1,16 +1,16 @@
 /**
- * Weekly R2 backup (NDJSON per table), resumable so each invocation stays tiny.
+ * Weekly backup to a private Backblaze B2 bucket (NDJSON per table), resumable so each invocation stays tiny.
  *
  * Workers FREE plan limits drive the design: 10 ms CPU per cron invocation and a small number
- * of subrequests (D1/R2 calls). Serialising a big table in one go would blow both, and a table
+ * of subrequests (D1 and B2 calls: 50 external plus 50 D1 queries per invocation). Serialising a big table in one go would blow both, and a table
  * is never held as one string. Instead the job is a small state machine:
  *
- *   dump  -> read each table in rowid pages, write every page to R2 as its own NDJSON object
+ *   dump  -> read each table in rowid pages, write every page to B2 as its own NDJSON object
  *   manifest -> write manifest.json (its presence means the backup is complete)
  *   prune -> delete backup folders older than 84 days
  *   done
  *
- * Every invocation ("tick") does at most `maxRows` rows / `maxOps` D1+R2 calls, saves its cursor
+ * Every invocation ("tick") does at most `maxRows` rows / `maxOps` D1+B2 calls, saves its cursor
  * in `settings.backup_state` and returns. The cron fires every minute during the backup window
  * (Sunday 21:00-23:59 UTC = Monday 02:30-05:29 IST, see cloudflare.config.ts) and later ticks
  * simply continue; once done they are a single cheap read.
@@ -25,6 +25,7 @@
  * consistent restore use D1 Time Travel first (docs/playbooks/restore.md).
  */
 import { addDays, daysBetween, todayIST, type InsightDraft } from "@aurelia/core";
+import { selectBlobStore, type B2Env, type BlobStore, type R2Like } from "@aurelia/db/blob";
 
 export interface BackupStatement {
   bind(...values: unknown[]): BackupStatement;
@@ -35,24 +36,15 @@ export interface BackupStatement {
 export interface BackupDb {
   prepare(sql: string): BackupStatement;
 }
-/** The slice of `R2Bucket` the backup needs. */
-export interface BackupBucket {
-  put(key: string, value: Uint8Array | string, options?: Record<string, unknown>): Promise<unknown>;
-  list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
-    objects: Array<{ key: string }>;
-    truncated: boolean;
-    cursor?: string;
-  }>;
-  delete(keys: string | string[]): Promise<void>;
-}
 
 /**
- * The backups bucket, or null when R2 is not bound (`R2_ENABLED` is false in
- * cloudflare.config.ts). Generated binding types drop `BACKUPS` when it is absent, so it is read
- * through this helper instead of `env.BACKUPS`.
+ * The backups store: B2 when fully configured (production), else the dev R2 simulator when
+ * bound, else null (the weekly backup then skips). Generated binding types drop `BACKUPS` (it is
+ * only bound in development) and the B2 bindings are optional at the type level, so env is read
+ * through this helper.
  */
-export function backupsBucket(env: object): BackupBucket | null {
-  return (env as { BACKUPS?: BackupBucket }).BACKUPS ?? null;
+export function backupStore(env: object): BlobStore | null {
+  return selectBlobStore(env as B2Env, (env as { BACKUPS?: R2Like }).BACKUPS);
 }
 
 export const BACKUP_PREFIX = "backups/";
@@ -70,9 +62,12 @@ export const BACKUP_CAPACITY_ROWS = BACKUP_WINDOW_TICKS * DEFAULT_BACKUP_BUDGET.
 export interface BackupBudget {
   /** Max rows serialised per invocation. */
   maxRows: number;
-  /** Max D1 + R2 calls per invocation (free plan allows ~50 subrequests). */
+  /**
+   * Max D1 + B2 calls per invocation, combined. The free plan allows 50 external subrequests
+   * (every B2 call is one) and, separately, 50 D1 queries, so 40 combined keeps both under 50.
+   */
   maxOps: number;
-  /** Rows per page (also per R2 object). The brief asks for up to 1000. */
+  /** Rows per page (also per B2 object). The brief asks for up to 1000. */
   pageSize: number;
 }
 
@@ -215,7 +210,7 @@ function summarise(state: BackupState, alreadyDone: boolean): BackupResult {
  */
 export async function runBackup(
   d1: BackupDb,
-  bucket: BackupBucket,
+  bucket: BlobStore,
   now: Date = new Date(),
   budget: Partial<BackupBudget> = {},
 ): Promise<BackupResult> {
@@ -284,7 +279,7 @@ export async function runBackup(
       }
       const bytes = encoder.encode(ndjson);
       const key = fileKey(state.date, table.name, table.files.length + 1);
-      await bucket.put(key, bytes, { httpMetadata: { contentType: "application/x-ndjson" } });
+      await bucket.put(key, bytes, { contentType: "application/x-ndjson" });
       ops++;
       table.files.push(key);
       table.rows += results.length;
@@ -327,9 +322,7 @@ export async function runBackup(
     await bucket.put(
       `${BACKUP_PREFIX}${state.date}/manifest.json`,
       JSON.stringify(manifest, null, 2),
-      {
-        httpMetadata: { contentType: "application/json" },
-      },
+      { contentType: "application/json" },
     );
     ops++;
     state.migrations = migrations;
@@ -350,11 +343,11 @@ export async function runBackup(
         ...(cursor ? { cursor } : {}),
       });
       ops++;
-      for (const o of page.objects) {
-        const date = /^backups\/(\d{4}-\d{2}-\d{2})\//.exec(o.key)?.[1];
-        if (date && date < cutoff) stale.push(o.key);
+      for (const key of page.keys) {
+        const date = /^backups\/(\d{4}-\d{2}-\d{2})\//.exec(key)?.[1];
+        if (date && date < cutoff) stale.push(key);
       }
-      cursor = page.truncated ? page.cursor : undefined;
+      cursor = page.cursor;
     } while (cursor && ops < maxOps - 2);
     if (cursor) {
       // Out of op budget mid-listing: delete what we have, finish pruning on a later tick.
@@ -376,7 +369,7 @@ export async function runBackup(
 /** Convenience for tests and manual runs: tick until the backup completes. */
 export async function runBackupToCompletion(
   d1: BackupDb,
-  bucket: BackupBucket,
+  bucket: BlobStore,
   now: Date = new Date(),
   budget: Partial<BackupBudget> = {},
   maxTicks = 1000,
@@ -429,7 +422,7 @@ export function backupHealthDraft(
     body:
       `The weekly backup that should have completed by Monday ${monday} 05:30 IST has no manifest` +
       `${lastDate ? ` (the newest one started ${lastDate} and stopped at stage "${state?.stage ?? "unknown"}")` : ""}. ` +
-      `Your data is still in D1 and Time Travel covers the last 30 days, but there is no fresh copy in R2. ` +
+      `Your data is still in D1 and Time Travel covers the last 30 days, but there is no fresh copy in B2. ` +
       `Check the aurelia-jobs cron logs for backup errors; a database over ${BACKUP_CAPACITY_ROWS.toLocaleString("en-US")} rows ` +
       `cannot finish in one weekly window on the free plan. See docs/playbooks/restore.md.`,
     metrics: {

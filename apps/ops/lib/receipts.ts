@@ -1,23 +1,23 @@
 /**
- * Receipt storage in the private R2 bucket. Objects are only ever read through the
+ * Receipt storage in a private Backblaze B2 bucket (simulated R2 in dev). Objects are only ever read through the
  * partner-guarded route `/finance/receipts/[...key]`; the bucket has no public access.
- * The bucket may be absent (R2 not enabled yet); see `lib/receipt-storage.ts`.
+ * The store may be absent (B2 not configured yet); see `lib/receipt-storage.ts`.
  */
 import { env } from "cloudflare:workers";
-import { deleteReceiptFrom, receiptsBucket, storeReceiptIn } from "./receipt-storage";
+import { deleteReceiptFrom, receiptStore, storeReceiptIn } from "./receipt-storage";
 
 export { isValidReceiptKey, validateReceipt } from "./receipt-keys";
 
-/** True when the RECEIPTS R2 binding exists in this deployment. */
+/** True when a receipt store (B2, or the dev R2 binding) is configured. */
 export function receiptsEnabled(): boolean {
-  return receiptsBucket(env) !== null;
+  return receiptStore(env) !== null;
 }
 
-/** Store a validated receipt; returns its key. Throws a 503 ServiceError when R2 is off. */
+/** Store a validated receipt; returns its key. Throws a 503 ServiceError when storage is off. */
 export function storeReceipt(file: File, date: string): Promise<string> {
-  return storeReceiptIn(receiptsBucket(env), file, date);
+  return storeReceiptIn(receiptStore(env), file, date);
 }
 
 export function deleteReceipt(key: string): Promise<void> {
-  return deleteReceiptFrom(receiptsBucket(env), key);
+  return deleteReceiptFrom(receiptStore(env), key);
 }
