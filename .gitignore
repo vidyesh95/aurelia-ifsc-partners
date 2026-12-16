@@ -1,0 +1,19 @@
+# Real business data must NEVER be committed. This repo is public.
+node_modules/
+dist/
+.cloudflare/
+.wrangler/
+.dev.vars*
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+.local-state/
+exports/
+coverage/
+.DS_Store
+*.log
+.vite/
+.tsbuildinfo
+*.tsbuildinfo

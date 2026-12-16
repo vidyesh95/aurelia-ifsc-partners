@@ -1,0 +1,28 @@
+{
+  "name": "@aurelia/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vp dev --port 8788",
+    "build": "vp build",
+    "typecheck": "cf workers types && tsc -p . --noEmit",
+    "types": "cf workers types",
+    "restore": "node scripts/restore-from-backup.ts"
+  },
+  "dependencies": {
+    "@aurelia/core": "workspace:*",
+    "@aurelia/db": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "@types/node": "26.6.12",
+    "cf": "1.1.0",
+    "vite": "8.4.4",
+    "vite-plus": "1.11.0"
+  }
+}

@@ -1,0 +1,59 @@
+name: Code task
+description: Request a code change, a refactor, or a documentation update
+labels:
+  - task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public and holds code only. **Do not include real figures, personal data, or secrets.** Business tasks, finances and ideas belong in the private Ops Hub.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should change, and why?
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Which app or package is affected (for example, apps/ops, apps/jobs, packages/core, docs)? What is out of scope?
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How will we know it is done? List testable outcomes.
+      placeholder: |
+        - [ ] ...
+        - [ ] `pnpm check`, `pnpm typecheck` and `pnpm test` pass
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Finance (ledger, P&L, GST)
+        - Work and contributions
+        - Insights and ideas
+        - Jobs (webhook, crons)
+        - Infrastructure and CI
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have not included real business data, secrets, personal data, or exports in this issue.
+          required: true

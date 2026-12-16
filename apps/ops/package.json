@@ -1,0 +1,48 @@
+{
+  "name": "@aurelia/ops",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "start": "vp preview",
+    "deploy": "vp exec vinext-cloudflare deploy",
+    "typecheck": "cf workers types && tsc -p . --noEmit",
+    "types": "cf workers types"
+  },
+  "dependencies": {
+    "@aurelia/core": "workspace:*",
+    "@aurelia/db": "workspace:*",
+    "@radix-ui/react-slot": "1.5.3",
+    "@radix-ui/react-tooltip": "1.4.4",
+    "@vinext/cloudflare": "1.5.1",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "drizzle-orm": "0.45.4",
+    "jose": "6.3.1",
+    "lucide-react": "1.93.0",
+    "papaparse": "5.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "recharts": "3.11.3",
+    "tailwind-merge": "3.7.3",
+    "vinext": "1.4.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/papaparse": "5.5.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-rsc": "0.5.41",
+    "cf": "1.1.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4",
+    "vite-plus": "1.11.0"
+  }
+}

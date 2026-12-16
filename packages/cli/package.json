@@ -1,0 +1,24 @@
+{
+  "name": "@aurelia/cli",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "ops": "./src/index.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "@aurelia/core": "workspace:*",
+    "citty": "0.2.2",
+    "papaparse": "5.7.2"
+  },
+  "devDependencies": {
+    "@types/papaparse": "5.5.3",
+    "tsx": "4.23.16"
+  }
+}

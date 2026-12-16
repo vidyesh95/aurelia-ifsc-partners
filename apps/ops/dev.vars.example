@@ -1,0 +1,4 @@
+# Copy to .dev.vars (gitignored). Production: `cf workers secrets update ACCESS_SERVICE_TOKENS
+# --worker aurelia-ops --type secret_text` (only after the first deploy; type the value at the
+# prompt, never use --text). JSON map of Access service-token client_id -> member email.
+ACCESS_SERVICE_TOKENS={"dev-cli-client-id.access":"founder@example.com"}

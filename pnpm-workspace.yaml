@@ -1,0 +1,45 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4000
+  vitest@*: 5.1.2
+  # One version everywhere (miniflare pins its own), so drizzle-orm's optional peer resolves to a
+  # single instance instead of one copy per workers-types version.
+  "@cloudflare/workers-types": 5.20261214.1
+  # GHSA-px8p-9vwx-vf98: fflate < 0.7.5 (0.7.x line) hangs on malformed ZIP64 archives. Only
+  # `satori` (via vinext -> @vercel/og) still pins 0.7.3; 0.7.5 is the patched release of the same
+  # minor line, so this is a drop-in bump. (The 0.8.x copy from vitest's UI is already >= 0.8.3.)
+  "fflate@>=0.7.0 <0.7.5": 0.7.5
+allowBuilds:
+  esbuild: true
+  workerd: true
+# pnpm refuses versions younger than its release-age window (1 day by default), checking both
+# new resolutions and every lockfile entry. These 20 entries are the vite-plus 1.11.0 toolchain
+# (CLI, core and per-platform binaries, pinned by the `vite@*` override above), its `tsrs`
+# TypeScript 7 native binaries, and lucide-react 1.93.0, all published between 2026-12-15 17:08Z
+# and 2026-12-16 06:42Z. Re-checked on 2026-12-16 by removing the whole list: `pnpm install
+# --frozen-lockfile` then fails with ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION for exactly these 20
+# and for nothing else. Every one ages out of the window by 2026-12-17 07:00Z at the latest;
+# after that, delete this whole list and confirm with `pnpm install --frozen-lockfile`.
+minimumReleaseAgeExclude:
+  - "@tsrs/darwin-arm64@7.1.0-rc.5"
+  - "@tsrs/darwin-x64@7.1.0-rc.5"
+  - "@tsrs/linux-arm64-gnu@7.1.0-rc.5"
+  - "@tsrs/linux-arm64-musl@7.1.0-rc.5"
+  - "@tsrs/linux-x64-gnu@7.1.0-rc.5"
+  - "@tsrs/linux-x64-musl@7.1.0-rc.5"
+  - "@tsrs/win32-arm64@7.1.0-rc.5"
+  - "@tsrs/win32-x64@7.1.0-rc.5"
+  - "@voidzero-dev/vite-plus-core@8.4.4000"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.11.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.11.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.11.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.11.0"
+  - tsrs@7.1.0-rc.5
+  - vite-plus@1.11.0
+  - lucide-react@1.93.0

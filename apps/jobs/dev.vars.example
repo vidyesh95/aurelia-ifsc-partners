@@ -1,0 +1,8 @@
+# Copy to .dev.vars (gitignored). Dev-only dummy value, never a real Razorpay secret.
+# Production secrets are set with `cf workers secrets update <NAME> --worker aurelia-jobs
+# --type secret_text` (only after the first deploy; type the value at the prompt, never use --text).
+RAZORPAY_WEBHOOK_SECRET=dev_only_not_secret
+
+# Optional. Empty or `none` = skip Gemini and use free Workers AI. Never commit a real key.
+# (In production the secret is required by `cf deploy`, so set it to `none` to disable Gemini.)
+GEMINI_API_KEY=

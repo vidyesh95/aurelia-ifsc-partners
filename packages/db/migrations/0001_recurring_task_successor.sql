@@ -1,0 +1,2 @@
+ALTER TABLE `tasks` ADD `recurs_from_task_id` text REFERENCES tasks(id) ON UPDATE no action ON DELETE set null;--> statement-breakpoint
+CREATE UNIQUE INDEX `tasks_recurs_from_uq` ON `tasks` (`recurs_from_task_id`);

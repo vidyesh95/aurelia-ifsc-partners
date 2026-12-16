@@ -1,0 +1,30 @@
+{
+  "name": "aurelia-ifsc-partners",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp run --filter @aurelia/ops --filter @aurelia/jobs --parallel --no-cache --log labeled dev",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vp test",
+    "ops": "node packages/cli/src/index.ts",
+    "ci": "pnpm check && pnpm typecheck && pnpm test",
+    "db:generate": "pnpm --filter @aurelia/db generate",
+    "db:migrate:local": "cf d1 migrations apply a07e1a00-0000-4000-8000-0000000a0001 --local --persist-to .local-state --dir packages/db/migrations",
+    "db:migrate:remote": "cf d1 migrations apply aurelia-ops --dir packages/db/migrations",
+    "db:seed:accounts:local": "node packages/db/src/seed/apply-local.ts accounts",
+    "db:seed:demo:local": "node packages/db/src/seed/apply-local.ts demo",
+    "db:setup:local": "pnpm db:migrate:local && pnpm db:seed:accounts:local"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "cf": "1.1.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.11.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

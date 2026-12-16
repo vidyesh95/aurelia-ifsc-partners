@@ -1,0 +1,1 @@
+Phase 2 (not built): public course site — Astro on Cloudflare Workers, premium videos via Cloudflare Stream signed URLs, Razorpay Subscriptions, magic-link login, customer PII in a separate D1 database; revenue events flow into the ops ledger.
