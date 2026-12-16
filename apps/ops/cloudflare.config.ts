@@ -54,10 +54,12 @@ export default defineConfig(({ mode }) => {
         ENVIRONMENT: bindings.text(isDevelopment ? "development" : "production"),
 
         // Cloudflare Access (Zero Trust) application that fronts this Worker.
-        // TODO(provisioning): team domain, e.g. "aurelia.cloudflareaccess.com".
-        ACCESS_TEAM_DOMAIN: bindings.text("TODO-your-team.cloudflareaccess.com"),
-        // TODO(provisioning): the Access application's AUD tag (Zero Trust > Access > Applications).
-        ACCESS_AUD: bindings.text("TODO-access-application-aud-tag"),
+        // Team domain of the Zero Trust organization (account-wide).
+        ACCESS_TEAM_DOMAIN: bindings.text("qatoto.cloudflareaccess.com"),
+        // AUD tag of the "Aurelia Ops" Access application (not a secret: every Access JWT carries it).
+        ACCESS_AUD: bindings.text(
+          "1ac4498e0e01b44e682b4a5126813c3172be39e667496291d5fd3879d4ac8b05",
+        ),
 
         // Development only. Not bound at all in production builds.
         DEV_USER_EMAIL: isDevelopment ? bindings.text("demo.founder.a@example.com") : undefined,
@@ -65,7 +67,7 @@ export default defineConfig(({ mode }) => {
         // Backblaze B2 (S3-compatible API), production only. Storage stays off (receipt field
         // hidden, uploads and downloads answer 503) until all of these are real values: the code
         // treats a `TODO...` text value or a blank/`none` secret as "not configured".
-        // TODO(provisioning): from the bucket page in the Backblaze console, see
+        // From the bucket page in the Backblaze console, see
         // docs/playbooks/cloudflare-setup.md ("Backblaze B2 storage").
         B2_S3_ENDPOINT: isDevelopment
           ? undefined

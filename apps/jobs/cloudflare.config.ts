@@ -76,7 +76,7 @@ export default defineConfig(({ mode }) => ({
       // Backblaze B2 (S3-compatible API), production only. Until all of these are real values the
       // weekly backup skips with a warning (D1 Time Travel remains the recovery path): the code
       // treats a `TODO...` text value or a blank/`none` secret as "not configured".
-      // TODO(provisioning): from the bucket page in the Backblaze console, see
+      // From the bucket page in the Backblaze console, see
       // docs/playbooks/cloudflare-setup.md ("Backblaze B2 storage").
       B2_S3_ENDPOINT:
         mode === "development"
