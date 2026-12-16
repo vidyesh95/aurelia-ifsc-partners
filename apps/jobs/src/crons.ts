@@ -21,7 +21,8 @@ export const CRON_WEEKLY_BACKUP = "* 21-23 * * 0";
 export interface CronDeps {
   db: Db;
   d1: BackupDb;
-  bucket: BackupBucket;
+  /** Null when R2 is not enabled yet: the weekly backup then skips. */
+  bucket: BackupBucket | null;
   ai: AiLike;
   gemini?: GeminiOptions;
   aiModel: string;
@@ -65,6 +66,12 @@ export async function runScheduled(
       return;
     }
     case CRON_WEEKLY_BACKUP: {
+      if (!deps.bucket) {
+        // R2 is not enabled (R2_ENABLED=false). Return normally so the cron never error-loops;
+        // D1 Time Travel is the recovery path until then (docs/playbooks/restore.md).
+        console.warn("backup skipped: R2 is not enabled (BACKUPS binding absent)");
+        return;
+      }
       try {
         const r = await runBackup(deps.d1, deps.bucket, now);
         if (!r.alreadyDone) {

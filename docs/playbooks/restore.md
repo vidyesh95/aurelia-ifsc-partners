@@ -5,7 +5,7 @@ Use this when data was deleted or corrupted. Do it with a developer; it changes 
 Two options, in this order:
 
 1. **D1 Time Travel**: rewinds the whole database to an exact moment. Fastest and most accurate. Works for the last 30 days.
-2. **R2 backups**: weekly copies of every table. Use these when Time Travel cannot help (older than 30 days, or the database was deleted).
+2. **R2 backups**: weekly copies of every table. Use these when Time Travel cannot help (older than 30 days, or the database was deleted). R2 backups only run once R2 is enabled (see "R2 (later)" in `cloudflare-setup.md`); until then Time Travel is the only recovery path.
 
 Never experiment on the live database. When unsure, restore into a **new, empty** D1 database first and look at it.
 

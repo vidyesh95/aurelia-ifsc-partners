@@ -32,6 +32,8 @@ export interface Lookups {
   members: Array<{ id: string; name: string }>;
   products: Array<{ id: string; name: string }>;
   gstRegistered: boolean;
+  /** False when R2 is not bound: the receipt upload field is hidden. */
+  receiptsEnabled: boolean;
 }
 
 /**
@@ -180,13 +182,15 @@ export function ExpenseForm({ lookups }: { lookups: Lookups }) {
         placeholder="Not tied to a product"
       />
       <TextAreaField name="memo" label="What was it for" required maxLength={300} />
-      <TextField
-        name="receipt"
-        label="Receipt (optional)"
-        type="file"
-        accept="image/*,application/pdf"
-        hint="Image or PDF, up to 10 MB."
-      />
+      {lookups.receiptsEnabled ? (
+        <TextField
+          name="receipt"
+          label="Receipt (optional)"
+          type="file"
+          accept="image/*,application/pdf"
+          hint="Image or PDF, up to 10 MB."
+        />
+      ) : null}
       <SubmitButton>Record expense</SubmitButton>
     </ActionForm>
   );
@@ -230,13 +234,15 @@ export function IncomeForm({ lookups }: { lookups: Lookups }) {
         placeholder="Not tied to a product"
       />
       <TextAreaField name="memo" label="Description" required maxLength={300} />
-      <TextField
-        name="receipt"
-        label="Invoice or proof (optional)"
-        type="file"
-        accept="image/*,application/pdf"
-        hint="Image or PDF, up to 10 MB."
-      />
+      {lookups.receiptsEnabled ? (
+        <TextField
+          name="receipt"
+          label="Invoice or proof (optional)"
+          type="file"
+          accept="image/*,application/pdf"
+          hint="Image or PDF, up to 10 MB."
+        />
+      ) : null}
       <SubmitButton>Record income</SubmitButton>
     </ActionForm>
   );

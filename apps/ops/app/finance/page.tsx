@@ -18,6 +18,7 @@ import {
   type LedgerFilters,
 } from "@/lib/data";
 import { firstParam, fyMonths, monthLong, monthShort, resolveFy } from "@/lib/format";
+import { receiptsEnabled } from "@/lib/receipts";
 import { viewerHas } from "@/lib/viewer-role";
 import { cn } from "@/lib/utils";
 import { ExpenseForm, IncomeForm, MemberMoneyForm, type Lookups } from "./entry-forms";
@@ -67,6 +68,7 @@ export default async function FinancePage({
     members: lookups.members,
     products: lookups.products,
     gstRegistered: lookups.settings.gstRegistered,
+    receiptsEnabled: receiptsEnabled(),
   };
 
   return (

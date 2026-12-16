@@ -12,7 +12,7 @@
     "ci": "pnpm check && pnpm typecheck && pnpm test",
     "db:generate": "pnpm --filter @aurelia/db generate",
     "db:migrate:local": "cf d1 migrations apply a07e1a00-0000-4000-8000-0000000a0001 --local --persist-to .local-state --dir packages/db/migrations",
-    "db:migrate:remote": "cf d1 migrations apply aurelia-ops --dir packages/db/migrations",
+    "db:migrate:remote": "cf d1 migrations apply 5e0dddf7-1620-4282-a80d-14bbf63925d4 --dir packages/db/migrations",
     "db:seed:accounts:local": "node packages/db/src/seed/apply-local.ts accounts",
     "db:seed:demo:local": "node packages/db/src/seed/apply-local.ts demo",
     "db:setup:local": "pnpm db:migrate:local && pnpm db:seed:accounts:local"

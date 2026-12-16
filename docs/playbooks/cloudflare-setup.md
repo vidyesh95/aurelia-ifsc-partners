@@ -17,7 +17,7 @@ node_modules/.bin/cf auth login
 
 A browser window opens. The founder approves the login.
 
-## 2. Create the D1 database and R2 buckets (developer)
+## 2. Create the D1 database (developer)
 
 Run this to find the exact command for your CLI version:
 
@@ -25,7 +25,7 @@ Run this to find the exact command for your CLI version:
 node_modules/.bin/cf cli search "create a D1 database"
 ```
 
-Use the command it returns to create the database. Do the same for any R2 buckets it lists.
+Use the command it returns to create the database. R2 buckets are not created yet; see "R2 (later)" below.
 
 Then put the **database ID** into both config files:
 
@@ -40,7 +40,7 @@ Commit the ID only if it is not a secret. Database IDs are not secrets, but keep
 pnpm db:migrate:remote
 ```
 
-This runs `cf d1 migrations apply aurelia-ops --dir packages/db/migrations` against the real database (without `--local`, `cf` targets the remote one). Check the output shows every migration applied. Then seed the chart of accounts and settings once: run the SQL printed by `accountsSeedSql()` (the same seed `pnpm db:seed:accounts:local` applies locally) against the remote database, using the command from `node_modules/.bin/cf cli search "execute SQL file against a D1 database"`. Do **not** load the demo seed in production.
+This runs `cf d1 migrations apply <database-id> --dir packages/db/migrations` (`cf` takes the D1 id, not the name) against the real database (without `--local`, `cf` targets the remote one). Check the output shows every migration applied. Then seed the chart of accounts and settings once: run the SQL printed by `accountsSeedSql()` (the same seed `pnpm db:seed:accounts:local` applies locally) against the remote database, using the command from `node_modules/.bin/cf cli search "execute SQL file against a D1 database"`. Do **not** load the demo seed in production.
 
 ## 4. Set up Zero Trust (founder, dashboard)
 
@@ -90,7 +90,7 @@ The deploy token can publish code to your Cloudflare account, so it is kept in a
 1. In the Cloudflare dashboard, create an **API token** scoped to this account only, with the smallest set of permissions:
    - Workers Scripts: Edit
    - D1: Edit
-   - R2 is **not** needed: the buckets are created once by hand in step 2, and the deploy only attaches them by name. Add **Workers R2 Storage: Edit** only if a deploy fails with an R2 permission error, and nothing else (no Zone, DNS or account-wide permissions).
+   - R2 is **not** needed while R2 is off (`R2_ENABLED = false`). After you enable R2 (see "R2 (later)"), the buckets are created once by hand and the deploy only attaches them by name. Add **Workers R2 Storage: Edit** only if a deploy then fails with an R2 permission error, and nothing else (no Zone, DNS or account-wide permissions).
 2. Do not share the token in chat. Store it only in the GitHub environment below.
 3. Create the GitHub environment named `production`:
    1. In GitHub, open the repo, then **Settings → Environments → New environment**, and name it `production` (exactly; the workflow uses that name).
@@ -161,6 +161,23 @@ After that, change or rotate secrets with `cf workers secrets update ... --type 
 - Access shows "access denied": the email in the Access policy does not match the login email. See `add-member.md`.
 - Webhook returns 200 for an unsigned request: stop and tell a developer before going live.
 - Any secret was pasted into a chat or committed by mistake: rotate it immediately in the provider dashboard, then tell the team.
+
+## R2 (later)
+
+R2 needs a payment method on the Cloudflare account, so it is **off for now**: both configs have `R2_ENABLED = false`, production has no R2 binding, receipt upload is hidden in the Ops Hub, and the weekly backup cron skips with a log warning. D1 Time Travel (30 days) is the recovery path meanwhile. Local development is unaffected: `vp dev` always uses the local R2 simulator.
+
+To turn it on:
+
+1. Enable R2 in the Cloudflare dashboard (this is where the payment method is added). The free allowance is enough for this project.
+2. Create the two buckets (command from `node_modules/.bin/cf cli search "create an R2 bucket"`):
+
+   ```sh
+   node_modules/.bin/cf r2 buckets create --name aurelia-receipts
+   node_modules/.bin/cf r2 buckets create --name aurelia-backups
+   ```
+
+3. Set `R2_ENABLED = true` at the top of `apps/ops/cloudflare.config.ts` and `apps/jobs/cloudflare.config.ts`.
+4. Redeploy both Workers (jobs first, as usual). No other code change is needed.
 
 ## Optional: Gemini API key for the weekly digest
 

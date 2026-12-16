@@ -2,6 +2,7 @@ import { createDb, type Db } from "@aurelia/db";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { z } from "zod";
 import { runAiDigest, type AiDigestResult, type AiLike, type GeminiOptions } from "./ai-digest.ts";
+import { backupsBucket } from "./backup.ts";
 import { runScheduled, type CronDeps } from "./crons.ts";
 import { runDaily, type DailyResult } from "./daily.ts";
 import { routeRequest } from "./router.ts";
@@ -47,7 +48,7 @@ function cronDeps(env: Env, db: Db): CronDeps {
   return {
     db,
     d1: env.DB,
-    bucket: env.BACKUPS,
+    bucket: backupsBucket(env),
     ai: aiOf(env),
     gemini: geminiOf(env),
     aiModel: env.AI_MODEL,

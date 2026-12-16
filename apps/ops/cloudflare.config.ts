@@ -7,6 +7,15 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 const LOCAL_DB_ID = "a07e1a00-0000-4000-8000-0000000a0001";
 
 /**
+ * R2 is not enabled on the Cloudflare account yet (it needs a payment method). While false, the
+ * production config has no RECEIPTS binding: receipt upload is hidden and rejected, and the
+ * receipt route answers 503. Flip to true after enabling R2 in the dashboard and creating the
+ * bucket (docs/playbooks/cloudflare-setup.md, "R2 (later)"). `vp dev` always binds R2: the
+ * local simulator needs no account.
+ */
+const R2_ENABLED = false;
+
+/**
  * Aurelia Ops worker.
  *
  * Security note on `mode`: the dev auth bypass is enabled ONLY when the config is
@@ -35,13 +44,13 @@ export default defineConfig(({ mode }) => {
         // Local development uses a FIXED database id shared with `pnpm db:setup:local`,
         // `pnpm db:seed:demo:local` and apps/jobs (the Vite plugin requires an id). Production
         // uses the real id.
-        // TODO(provisioning): replace TODO_PROD_D1_ID with the id from `cf d1 create aurelia-ops`.
         DB: bindings.d1({
           name: "aurelia-ops",
-          id: isDevelopment ? LOCAL_DB_ID : "TODO_PROD_D1_ID",
+          id: isDevelopment ? LOCAL_DB_ID : "5e0dddf7-1620-4282-a80d-14bbf63925d4",
         }),
 
-        RECEIPTS: bindings.r2({ name: "aurelia-receipts" }),
+        RECEIPTS:
+          isDevelopment || R2_ENABLED ? bindings.r2({ name: "aurelia-receipts" }) : undefined,
 
         // RPC service binding to the jobs Worker (apps/jobs, entrypoint class `JobsRpc`):
         //   generateInsights({ actorId }) -> { insights, ideas, model }

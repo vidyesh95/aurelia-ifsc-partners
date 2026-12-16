@@ -46,6 +46,15 @@ export interface BackupBucket {
   delete(keys: string | string[]): Promise<void>;
 }
 
+/**
+ * The backups bucket, or null when R2 is not bound (`R2_ENABLED` is false in
+ * cloudflare.config.ts). Generated binding types drop `BACKUPS` when it is absent, so it is read
+ * through this helper instead of `env.BACKUPS`.
+ */
+export function backupsBucket(env: object): BackupBucket | null {
+  return (env as { BACKUPS?: BackupBucket }).BACKUPS ?? null;
+}
+
 export const BACKUP_PREFIX = "backups/";
 export const BACKUP_RETENTION_DAYS = 84;
 export const BACKUP_STATE_KEY = "backup_state";

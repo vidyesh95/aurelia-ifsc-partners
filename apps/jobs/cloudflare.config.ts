@@ -9,6 +9,15 @@ import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/conf
 const LOCAL_DB_ID = "a07e1a00-0000-4000-8000-0000000a0001";
 
 /**
+ * R2 is not enabled on the Cloudflare account yet (it needs a payment method). While false, the
+ * production config has no BACKUPS binding and the weekly backup cron skips with a warning; D1
+ * Time Travel is the recovery path. Flip to true after enabling R2 in the dashboard and creating
+ * the bucket (docs/playbooks/cloudflare-setup.md, "R2 (later)"). `vp dev` always binds R2: the
+ * local simulator needs no account.
+ */
+const R2_ENABLED = false;
+
+/**
  * Aurelia Jobs worker: Razorpay webhook, cron jobs and the RPC entrypoint used by the ops
  * dashboard (`JobsRpc`, reachable only through a service binding).
  *
@@ -38,14 +47,15 @@ export default defineConfig(({ mode }) => ({
       triggers.scheduled({ schedule: "* 21-23 * * 0" }),
     ],
     env: {
-      // TODO(provisioning): replace TODO_PROD_D1_ID with the real database id after
-      // `cf d1 create aurelia-ops`. Must be the SAME database ops binds. Locally both share
+      // Production id comes from `cf d1 create aurelia-ops`.
+      // Must be the SAME database ops binds. Locally both share
       // `.local-state/` (see vite.config.ts), keyed by this binding.
       DB: bindings.d1({
         name: "aurelia-ops",
-        id: mode === "development" ? LOCAL_DB_ID : "TODO_PROD_D1_ID",
+        id: mode === "development" ? LOCAL_DB_ID : "5e0dddf7-1620-4282-a80d-14bbf63925d4",
       }),
-      BACKUPS: bindings.r2({ name: "aurelia-backups" }),
+      BACKUPS:
+        mode === "development" || R2_ENABLED ? bindings.r2({ name: "aurelia-backups" }) : undefined,
       // Workers AI has no local simulation: with the binding present, `vp dev` insists on a
       // Cloudflare login (CLOUDFLARE_API_TOKEN). So it is left out in development; the digest
       // then logs "AI binding not available" and returns zero counts.
