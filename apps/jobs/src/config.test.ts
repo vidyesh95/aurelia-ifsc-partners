@@ -58,14 +58,16 @@ describe("storage bindings", () => {
     expect(Object.values(env).some((b) => (b as { type?: string })?.type === "r2")).toBe(false);
     for (const name of ["B2_S3_ENDPOINT", "B2_REGION", "B2_BUCKET"]) {
       expect(env[name]).toMatchObject({ type: "text" });
-      expect(env[name].value).toMatch(/^TODO/); // placeholders until provisioned
+      expect(env[name].value).not.toMatch(/^TODO/i); // provisioned values, not placeholders
     }
+    expect(env.B2_S3_ENDPOINT.value).toMatch(/^https:\/\/s3\.[a-z0-9-]+\.backblazeb2\.com$/);
+    expect(env.B2_S3_ENDPOINT.value).toContain(env.B2_REGION.value);
     expect(env.B2_PREFIX).toMatchObject({ type: "text", value: "" });
     expect(env.B2_KEY_ID).toMatchObject({ type: "secret" });
     expect(env.B2_APPLICATION_KEY).toMatchObject({ type: "secret" });
   });
 
-  it("keeps the placeholder production config 'not configured'", () => {
+  it("keeps the production config 'not configured' while the key secrets are 'none'", () => {
     const env = evaluate("production").env;
     const text = (k: string): string => env[k].value;
     expect(

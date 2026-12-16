@@ -67,9 +67,11 @@ export default defineConfig(({ mode }) => {
         // treats a `TODO...` text value or a blank/`none` secret as "not configured".
         // TODO(provisioning): from the bucket page in the Backblaze console, see
         // docs/playbooks/cloudflare-setup.md ("Backblaze B2 storage").
-        B2_S3_ENDPOINT: isDevelopment ? undefined : bindings.text("TODO-b2-endpoint"),
-        B2_REGION: isDevelopment ? undefined : bindings.text("TODO-b2-region"),
-        B2_BUCKET: isDevelopment ? undefined : bindings.text("TODO-b2-bucket"),
+        B2_S3_ENDPOINT: isDevelopment
+          ? undefined
+          : bindings.text("https://s3.eu-central-003.backblazeb2.com"),
+        B2_REGION: isDevelopment ? undefined : bindings.text("eu-central-003"),
+        B2_BUCKET: isDevelopment ? undefined : bindings.text("aurelia-ifsc-partners"),
         // Optional extra namespace in front of every key. Receipt keys already start with
         // `receipts/`, so leave this empty unless the bucket is shared with something else.
         B2_PREFIX: isDevelopment ? undefined : bindings.text(""),
